@@ -14,6 +14,7 @@ namespace hello_world_api
     public class Startup
     {
 		// Test feature
+		// Test feature 2
         public Startup(IConfiguration configuration)
         {
             Configuration = configuration;
