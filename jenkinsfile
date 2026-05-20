@@ -1,0 +1,52 @@
+pipeline {
+    agent any
+    environment {
+        DOCKERHUB_CREDENTIALS = credentials('docker') // Docker Hub credentials ID
+        AWS_EC2_USER = 'ec2-user' // Adjust as per your EC2 instance
+        AWS_EC2_IP = '51.20.254.48'
+        SSH_KEY = credentials('1') // SSH key for EC2 access
+        DOCKER_IMAGE_NAME = 'dotnet-api'
+        DOCKER_USER = 'sharad1999'
+    }
+    stages {
+        stage('Clone Repository') {
+            steps {
+                git branch: 'master', url: 'https://github.com/sharadsingh0303/hello-world-dotnet.git'
+            }
+        }
+        stage('Build Docker Image') {
+            steps {
+                script {
+                    docker.build("${DOCKER_USER}/${DOCKER_IMAGE_NAME}:${env.BUILD_NUMBER}")
+                }
+            }
+        }
+        stage('Push Docker Image') {
+            steps {
+                script {
+                    withDockerRegistry(credentialsId: 'docker', url: '') {
+                        docker.image("${DOCKER_USER}/${DOCKER_IMAGE_NAME}:${env.BUILD_NUMBER}").push()
+                        docker.image("${DOCKER_USER}/${DOCKER_IMAGE_NAME}:${env.BUILD_NUMBER}").push('latest')
+                    }
+                }
+            }
+        }
+        stage('Deploy to AWS EC2') {
+            steps {
+                sshagent(credentials: ['1']) {
+                    sh """
+                        docker pull ${DOCKER_USER}/${DOCKER_IMAGE_NAME}:${env.BUILD_NUMBER} && \
+                        docker stop dotnet-api || true && \
+                        docker rm dotnet-api || true && \
+                        docker run -d -p 80:80 --name ${DOCKER_IMAGE_NAME} ${DOCKER_USER}/${DOCKER_IMAGE_NAME}:latest 
+                    """
+                }
+            }
+        }
+    }
+    post {
+        always {
+            cleanWs()
+        }
+    }
+}
